@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Panel — InsureClaim</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet"/>
+</head>
+<body>
+<nav>
+  <div class="brand">InsureClaim</div>
+  <div class="nav-links"></div>
+</nav>
+
+<div class="container">
+  <h1 class="page-title">⚙️ Admin Panel</h1>
+  <div id="alertBox" class="alert"></div>
+
+  <!-- Tab Navigation -->
+  <div class="filter-bar" style="margin-bottom:1.5rem;">
+    <button class="filter-btn active" onclick="showSection('claims',this)">All Claims</button>
+    <button class="filter-btn" onclick="showSection('users',this)">All Users</button>
+    <button class="filter-btn" onclick="showSection('addPolicy',this)">Add Policy</button>
+    <button class="filter-btn" onclick="showSection('payments',this)">Payments</button>
+  </div>
+
+  <!-- CLAIMS SECTION -->
+  <div id="section-claims" class="card">
+    <h3 style="margin-bottom:1rem;">Manage Claims</h3>
+    <div class="table-wrap" id="adminClaimTable">Loading...</div>
+  </div>
+
+  <!-- USERS SECTION -->
+  <div id="section-users" class="card" style="display:none;">
+    <h3 style="margin-bottom:1rem;">All Users</h3>
+    <div class="table-wrap" id="adminUserTable">Loading...</div>
+  </div>
+
+  <!-- ADD POLICY SECTION -->
+  <div id="section-addPolicy" class="card" style="display:none;">
+    <h3 style="margin-bottom:1rem;">Add New Policy</h3>
+    <form id="addPolicyForm">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+        <div class="form-group">
+          <label>Title</label>
+          <input type="text" id="pTitle" placeholder="Policy title" required/>
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <select id="pCategory" required>
+            <option value="">-- Select --</option>
+            <option>Health</option><option>Vehicle</option><option>Life</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Annual Premium (₹)</label>
+          <input type="number" id="pPremium" placeholder="e.g. 3000" required/>
+        </div>
+        <div class="form-group">
+          <label>Coverage Amount (₹)</label>
+          <input type="number" id="pCoverage" placeholder="e.g. 500000"/>
+        </div>
+        <div class="form-group">
+          <label>Duration</label>
+          <input type="text" id="pDuration" placeholder="e.g. 1 Year"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea id="pDesc" rows="3" placeholder="Policy description..."></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary">Add Policy</button>
+    </form>
+  </div>
+
+  <!-- PAYMENTS SECTION -->
+  <div id="section-payments" class="card" style="display:none;">
+    <h3 style="margin-bottom:1rem;">All Payments</h3>
+    <div class="table-wrap" id="adminPaymentTable">Loading...</div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+  requireAdmin();
+  buildNav();
+
+  function showSection(name, btn) {
+    document.querySelectorAll('[id^="section-"]').forEach(s => s.style.display = 'none');
+    document.getElementById(`section-${name}`).style.display = '';
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (name === 'claims')    loadAdminClaims();
+    if (name === 'users')     loadUsers();
+    if (name === 'payments')  loadPayments();
+  }
+
+  async function loadAdminClaims() {
+    const res    = await authFetch(`${API}/claims`);
+    const claims = await res.json();
+    document.getElementById('adminClaimTable').innerHTML = `
+      <table>
+        <thead>
+          <tr><th>#</th><th>User</th><th>Policy</th><th>Date</th><th>Status</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+          ${claims.map(c => `
+            <tr>
+              <td>${c.claim_id}</td>
+              <td>${c.user_name}<br><small style="color:var(--text-muted)">${c.email}</small></td>
+              <td>${c.policy_title}<br><span class="category-badge">${c.category}</span></td>
+              <td>${formatDate(c.claim_date)}</td>
+              <td>${statusBadge(c.status)}</td>
+              <td>
+                <button class="btn btn-sm btn-primary" onclick="updateClaim(${c.claim_id},'Approved')">✅</button>
+                <button class="btn btn-sm btn-danger"  onclick="updateClaim(${c.claim_id},'Rejected')" style="margin-left:0.4rem;">❌</button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  async function updateClaim(id, status) {
+    const res  = await authFetch(`${API}/admin/claim/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ status })
+    });
+    const data = await res.json();
+    showAlert('alertBox', data.message, res.ok ? 'success' : 'error');
+    if (res.ok) loadAdminClaims();
+  }
+
+  async function loadUsers() {
+    const res   = await authFetch(`${API}/admin/users`);
+    const users = await res.json();
+    document.getElementById('adminUserTable').innerHTML = `
+      <table>
+        <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead>
+        <tbody>
+          ${users.map(u => `
+            <tr>
+              <td>${u.user_id}</td>
+              <td>${u.name}</td>
+              <td>${u.email}</td>
+              <td><span class="badge ${u.role === 'admin' ? 'badge-approved' : 'badge-pending'}">${u.role}</span></td>
+              <td>${formatDate(u.created_at)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  async function loadPayments() {
+    const res      = await authFetch(`${API}/admin/payments`);
+    const payments = await res.json();
+    document.getElementById('adminPaymentTable').innerHTML = `
+      <table>
+        <thead><tr><th>#</th><th>User</th><th>Amount</th><th>TXN ID</th><th>Method</th><th>Date</th><th>Status</th></tr></thead>
+        <tbody>
+          ${payments.map(p => `
+            <tr>
+              <td>${p.payment_id}</td>
+              <td>${p.name}</td>
+              <td>${formatCurrency(p.amount)}</td>
+              <td style="font-size:0.8rem;">${p.transaction_id}</td>
+              <td>${p.method}</td>
+              <td>${formatDate(p.date)}</td>
+              <td>${statusBadge(p.payment_status === 'Success' ? 'Approved' : 'Rejected')}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  document.getElementById('addPolicyForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res  = await authFetch(`${API}/admin/policies`, {
+      method: 'POST',
+      body: JSON.stringify({
+        title:       document.getElementById('pTitle').value,
+        category:    document.getElementById('pCategory').value,
+        premium:     document.getElementById('pPremium').value,
+        coverage:    document.getElementById('pCoverage').value,
+        duration:    document.getElementById('pDuration').value,
+        description: document.getElementById('pDesc').value,
+      })
+    });
+    const data = await res.json();
+    showAlert('alertBox', data.message, res.ok ? 'success' : 'error');
+    if (res.ok) document.getElementById('addPolicyForm').reset();
+  });
+
+  loadAdminClaims();
+</script>
+</body>
+</html>

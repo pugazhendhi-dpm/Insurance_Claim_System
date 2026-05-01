@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Claims — InsureClaim</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet"/>
+</head>
+<body>
+<nav>
+  <div class="brand">🛡️ InsureClaim</div>
+  <div class="nav-links"></div>
+</nav>
+
+<div class="container">
+  <h1 class="page-title">My Claims</h1>
+  <div id="alertBox" class="alert"></div>
+
+  <!-- Submit Claim Form -->
+  <div class="card" style="margin-bottom:1.5rem;">
+    <h3 style="margin-bottom:1rem;">Submit a New Claim</h3>
+    <form id="claimForm">
+      <div class="form-group">
+        <label>Select Policy</label>
+        <select id="claimPolicy" required>
+          <option value="">-- Select a Policy --</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Claim Description</label>
+        <textarea id="claimDesc" rows="3" placeholder="Describe your claim reason..."></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary">Submit Claim</button>
+    </form>
+  </div>
+
+  <!-- Claims List -->
+  <div class="card">
+    <h3 style="margin-bottom:1rem;">Claim History</h3>
+    <div class="table-wrap" id="claimTable">
+      <p style="color:var(--text-muted)">Loading claims...</p>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+  requireAuth();
+  buildNav();
+
+  async function loadPolicies() {
+    const res      = await fetch(`${API}/policies`);
+    const policies = await res.json();
+    const sel      = document.getElementById('claimPolicy');
+    policies.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.policy_id;
+      opt.textContent = `${p.title} (${p.category})`;
+      sel.appendChild(opt);
+    });
+  }
+
+  async function loadClaims() {
+    const res    = await authFetch(`${API}/claims`);
+    const claims = await res.json();
+    const box    = document.getElementById('claimTable');
+
+    if (!claims.length) {
+      box.innerHTML = `<div class="empty-state"><div class="icon">📝</div><p>No claims submitted yet.</p></div>`;
+      return;
+    }
+
+    box.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Policy</th><th>Category</th><th>Description</th><th>Date</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${claims.map(c => `
+            <tr>
+              <td>${c.claim_id}</td>
+              <td>${c.policy_title}</td>
+              <td><span class="category-badge">${c.category}</span></td>
+              <td>${c.description || '—'}</td>
+              <td>${formatDate(c.claim_date)}</td>
+              <td>${statusBadge(c.status)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  document.getElementById('claimForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const policy_id   = document.getElementById('claimPolicy').value;
+    const description = document.getElementById('claimDesc').value;
+
+    if (!policy_id) return showAlert('alertBox', 'Please select a policy.');
+
+    const res  = await authFetch(`${API}/claims`, {
+      method: 'POST',
+      body: JSON.stringify({ policy_id, description })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showAlert('alertBox', '✅ Claim submitted successfully!', 'success');
+      document.getElementById('claimForm').reset();
+      loadClaims();
+    } else {
+      showAlert('alertBox', data.message);
+    }
+  });
+
+  loadPolicies();
+  loadClaims();
+</script>
+</body>
+</html>

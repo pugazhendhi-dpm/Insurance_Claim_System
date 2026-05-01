@@ -1,0 +1,26 @@
+# Ignore environment files
+*.env
+backend/.env
+
+# Node modules
+backend/node_modules/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# VS Code workspace settings
+.vscode/
+
+# Generated files
+dist/
+build/
+
+# Ignore root package-lock if it is not used
+package-lock.json

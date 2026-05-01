@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard — InsureClaim</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet"/>
+</head>
+<body>
+<nav>
+  <div class="brand">🛡️ InsureClaim</div>
+  <div class="nav-links"></div>
+</nav>
+
+<div class="container">
+  <h1 class="page-title" id="welcomeMsg">Welcome back!</h1>
+
+  <div class="stats-grid" id="statsGrid">
+    <div class="stat-card">
+      <div class="stat-number" id="statPolicies">—</div>
+      <div class="stat-label">Available Policies</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number" id="statCartItems">—</div>
+      <div class="stat-label">Cart Items</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number" id="statClaims">—</div>
+      <div class="stat-label">My Claims</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number" id="statApproved">—</div>
+      <div class="stat-label">Approved Claims</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-bottom:1rem;">Quick Actions</h2>
+    <div style="display:flex; gap:1rem; flex-wrap:wrap;">
+      <a href="policies.html" class="btn btn-primary">Browse Policies</a>
+      <a href="cart.html"     class="btn btn-outline">View Cart</a>
+      <a href="claims.html"   class="btn btn-outline">My Claims</a>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+  requireAuth();
+  buildNav();
+
+  const user = getUser();
+  document.getElementById('welcomeMsg').textContent = `Welcome, ${user.name}!`;
+
+  async function loadStats() {
+    const [polRes, cartRes, claimRes] = await Promise.all([
+      fetch(`${API}/policies`),
+      authFetch(`${API}/cart`),
+      authFetch(`${API}/claims`)
+    ]);
+    const policies = await polRes.json();
+    const cart     = await cartRes.json();
+    const claims   = await claimRes.json();
+
+    document.getElementById('statPolicies').textContent = policies.length || 0;
+    document.getElementById('statCartItems').textContent = cart.items ? cart.items.length : 0;
+    document.getElementById('statClaims').textContent   = claims.length || 0;
+    document.getElementById('statApproved').textContent =
+      (claims.filter ? claims.filter(c => c.status === 'Approved').length : 0);
+  }
+  loadStats();
+</script>
+</body>
+</html>

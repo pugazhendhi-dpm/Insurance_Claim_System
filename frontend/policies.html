@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Policies — InsureClaim</title>
+  <link rel="stylesheet" href="style.css"/>
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet"/>
+</head>
+<body>
+<nav>
+  <div class="brand">🛡️ InsureClaim</div>
+  <div class="nav-links"></div>
+</nav>
+
+<div class="container">
+  <h1 class="page-title">Available Policies</h1>
+  <div id="alertBox" class="alert"></div>
+
+  <div class="filter-bar">
+    <button class="filter-btn active" onclick="filterPolicies('all', this)">All</button>
+    <button class="filter-btn" onclick="filterPolicies('Health', this)">Health</button>
+    <button class="filter-btn" onclick="filterPolicies('Vehicle', this)">Vehicle</button>
+    <button class="filter-btn" onclick="filterPolicies('Life', this)">Life</button>
+  </div>
+
+  <div class="card-grid" id="policiesGrid">
+    <p style="color:var(--text-muted)">Loading policies...</p>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+  requireAuth();
+  buildNav();
+
+  let allPolicies = [];
+
+  async function loadPolicies() {
+    const res = await fetch(`${API}/policies`);
+    allPolicies = await res.json();
+    renderPolicies(allPolicies);
+  }
+
+  function renderPolicies(list) {
+    const grid = document.getElementById('policiesGrid');
+    if (!list.length) {
+      grid.innerHTML = '<div class="empty-state"><div class="icon">📋</div><p>No policies found.</p></div>';
+      return;
+    }
+    grid.innerHTML = list.map(p => `
+      <div class="card policy-card">
+        <span class="category-badge">${p.category}</span>
+        <h3>${p.title}</h3>
+        <p>${p.description}</p>
+        <div class="premium">${formatCurrency(p.premium)} <span>/ year</span></div>
+        <p style="font-size:0.8rem;color:var(--text-muted);">
+          Coverage: ${formatCurrency(p.coverage)} | Duration: ${p.duration}
+        </p>
+        <button class="btn btn-primary btn-sm" onclick="addToCart(${p.policy_id}, '${p.title}')">
+          + Add to Cart
+        </button>
+      </div>
+    `).join('');
+  }
+
+  function filterPolicies(cat, btn) {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderPolicies(cat === 'all' ? allPolicies : allPolicies.filter(p => p.category === cat));
+  }
+
+  async function addToCart(policy_id, title) {
+    const res = await authFetch(`${API}/cart/add`, {
+      method: 'POST',
+      body: JSON.stringify({ policy_id, quantity: 1 })
+    });
+    const data = await res.json();
+    showAlert('alertBox', res.ok ? `✅ "${title}" added to cart!` : data.message, res.ok ? 'success' : 'error');
+  }
+
+  loadPolicies();
+</script>
+</body>
+</html>
